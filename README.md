@@ -80,6 +80,11 @@ y = 100
 fond = palmiers
 [alerte]
 seuil_alerte = 85
+[fps]
+; noms d'exe séparés par des virgules (relancer le moniteur ensuite)
+; jeux = toujours traiter comme un jeu ; ignorer = ne jamais afficher
+jeux =
+ignorer =
 ```
 
 L'affichage s'adapte à **n'importe quelle résolution** (800x480, 1024x600, 1920x1080…) en gardant ses proportions.
@@ -96,8 +101,10 @@ L'affichage s'adapte à **n'importe quelle résolution** (800x480, 1024x600, 192
 - L'application demande les **droits administrateur** : c'est nécessaire pour lire les capteurs. Un antivirus peut
   parfois la signaler pour cette raison ; c'est habituel pour ce type d'outil.
 - Les **pourcentages et la fréquence** sont calculés comme dans le **Gestionnaire des tâches**.
-- Les **FPS** n'apparaissent que pour un **jeu** au premier plan : navigateurs, Discord, Spotify, lanceurs (Steam, EA app,
-  Epic…) et le bureau sont ignorés.
+- Les **FPS** n'apparaissent que pour un **jeu** au premier plan. Un programme est considéré comme un jeu si Windows l'a
+  reconnu comme tel (liste de la Game Bar) ou s'il est dans le dossier de jeux d'une boutique (Steam, Epic, EA, Ubisoft, GOG,
+  Xbox, Riot, Rockstar). Les logiciels 3D, navigateurs, Discord, lanceurs, etc. n'affichent rien.
+  Un jeu n'est pas reconnu ? Ajoutez le nom de son exe à la ligne `jeux =` de `parametres.ini`.
 
 ## Modifier l'appli avec Claude
 

@@ -14,7 +14,8 @@ class Parametres
     public bool PleinEcran = true;       // plein ecran sur l'ecran choisi, sinon fenetre
     public int Largeur = 640, Hauteur = 480, X = 100, Y = 100;
     public float Seuil = 85;             // degres : au-dessus, la carte clignote en rouge
-    public string Fond = "palmiers";     // decor : palmiers, ville, grille, jetee, aucun
+    public string Fond = "palmiers";     // decor : palmiers, ville, jetee, voiture, route, neon, aucun
+    public string Jeux = "", Ignorer = "";   // noms d'exe a toujours / ne jamais traiter comme des jeux (separes par des virgules)
     public bool PawnIORefuse = false;    // ne plus proposer l'installation de PawnIO
     public bool Bienvenue = false;       // message d'accueil deja affiche
 
@@ -47,6 +48,8 @@ class Parametres
                     case "y": if (int.TryParse(v, out n)) p.Y = n; break;
                     case "seuil_alerte": if (float.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out f)) p.Seuil = f; break;
                     case "fond": p.Fond = Array.IndexOf(Decor.Styles, v.ToLowerInvariant()) >= 0 ? v.ToLowerInvariant() : "palmiers"; break;
+                    case "jeux": p.Jeux = v; break;
+                    case "ignorer": p.Ignorer = v; break;
                     case "pawnio_refuse": p.PawnIORefuse = v == "1" || v.Equals("oui", StringComparison.OrdinalIgnoreCase); break;
                     case "bienvenue": p.Bienvenue = v == "1"; break;
                 }
@@ -73,10 +76,15 @@ class Parametres
                 "hauteur = " + Hauteur,
                 "x = " + X,
                 "y = " + Y,
-                "; fond = palmiers, ville, grille, jetee ou aucun",
+                "; fond = palmiers, ville, jetee, voiture, route, neon ou aucun",
                 "fond = " + Fond,
                 "[alerte]",
                 "seuil_alerte = " + Seuil.ToString(CultureInfo.InvariantCulture),
+                "[fps]",
+                "; les jeux sont reconnus tout seuls. Pour corriger : noms d'exe separes par des virgules, puis relancer le moniteur",
+                "; jeux = toujours traiter comme un jeu ; ignorer = ne jamais afficher",
+                "jeux = " + Jeux,
+                "ignorer = " + Ignorer,
                 "[divers]",
                 "pawnio_refuse = " + (PawnIORefuse ? "1" : "0"),
                 "bienvenue = " + (Bienvenue ? "1" : "0"),

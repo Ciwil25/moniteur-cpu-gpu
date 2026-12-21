@@ -30,8 +30,96 @@ static class Fps
         "vlc", "mpc-hc64", "mpc-be64", "PotPlayerMini64", "wmplayer", "Microsoft.Media.Player", "obs64", "obs32", "streamlabs",
         // lanceurs de jeux
         "steam", "steamwebhelper", "EADesktop", "EABackgroundService", "Origin", "EpicGamesLauncher", "UbisoftConnect", "upc",
-        "Battle.net", "GalaxyClient", "RiotClientServices", "RiotClientUx", "XboxPcApp", "GamingServices", "RadeonSoftware", "AMDRSServ"
+        "Battle.net", "GalaxyClient", "RiotClientServices", "RiotClientUx", "XboxPcApp", "GamingServices", "RadeonSoftware", "AMDRSServ",
+        // logiciels vendus ou ranges comme des jeux
+        "wallpaper32", "wallpaper64", "blender", "UnrealEditor", "vrmonitor", "vrserver"
     };
+
+    // ---- Jeu ou simple application ? ----
+    // Seuls les jeux reconnus ont droit aux FPS. Un programme est un jeu si :
+    //   1. l'utilisateur l'a ajoute dans parametres.ini (jeux = ...), ou
+    //   2. Windows l'a lui-meme reconnu comme jeu (liste de la Game Bar), ou
+    //   3. il est range dans le dossier de jeux d'une boutique (Steam, Epic, EA, Ubisoft, GOG, Xbox...).
+    // Une appli 3D (Bambu Studio, SOLIDWORKS...) affiche aussi des images en continu : le nombre d'images ne suffit pas.
+    static readonly string[] dossiersJeux =
+    {
+        @"\steamapps\common\", @"\Epic Games\", @"\EA Games\", @"\Origin Games\", @"\Ubisoft Game Launcher\games\",
+        @"\GOG Galaxy\Games\", @"\GOG Games\", @"\XboxGames\", @"\Riot Games\", @"\Rockstar Games\",
+        @"\WindowsApps\Microsoft.Minecraft", @"\runtime\java-runtime-"
+    };
+    static readonly string[] dossiersExclus =
+    {
+        @"\Launcher\", @"\Social Club\", @"\Riot Client\", @"\DirectXRedist\", @"\Epic Games\UE_", @"\Steamworks Shared\", @"\Minecraft Launcher\"
+    };
+    static HashSet<string> ajoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static HashSet<string> exclus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static HashSet<string> jeuxWindows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static long relireJeuxA = 0;
+
+    static HashSet<string> Liste(string s)
+    {
+        var h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string brut in (s ?? "").Split(',', ';'))
+        {
+            string n = brut.Trim();
+            if (n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 4);
+            if (n.Length > 0) h.Add(n);
+        }
+        return h;
+    }
+
+    // Jeux que Windows a reconnus (relu toutes les 30 s : un nouveau jeu y apparait au premier lancement)
+    static void LireJeuxWindows()
+    {
+        if (horloge.ElapsedMilliseconds < relireJeuxA) return;
+        relireJeuxA = horloge.ElapsedMilliseconds + 30000;
+        var h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using (var racine = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children"))
+            {
+                if (racine == null) return;
+                foreach (string n in racine.GetSubKeyNames())
+                    using (var k = racine.OpenSubKey(n))
+                    {
+                        string p = k == null ? null : k.GetValue("MatchedExeFullPath") as string;
+                        if (!string.IsNullOrEmpty(p)) h.Add(p);
+                    }
+            }
+            jeuxWindows = h;
+        }
+        catch { }
+    }
+
+    static bool EstUnJeu(string nomProcessus, string chemin)
+    {
+        if (exclus.Contains(nomProcessus)) return false;
+        if (ajoutes.Contains(nomProcessus)) return true;
+        if (ignores.Contains(nomProcessus) || string.IsNullOrEmpty(chemin)) return false;
+        LireJeuxWindows();
+        if (jeuxWindows.Contains(chemin)) return true;
+        foreach (string d in dossiersExclus) if (chemin.IndexOf(d, StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        foreach (string d in dossiersJeux) if (chemin.IndexOf(d, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        return false;
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint acces, bool heriter, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, System.Text.StringBuilder s, ref uint taille);
+
+    // Chemin de l'exe avec le droit minimal (0x1000) : marche aussi pour les jeux proteges par un anti-triche
+    static string CheminProcessus(uint pid)
+    {
+        IntPtr h = OpenProcess(0x1000, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new System.Text.StringBuilder(1024);
+            uint n = (uint)sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null;
+        }
+        finally { CloseHandle(h); }
+    }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int max);
 
@@ -41,6 +129,9 @@ static class Fps
         {
             string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PresentMon.exe");
             if (!File.Exists(exe)) return;
+            var prm = Parametres.Charger();
+            ajoutes = Liste(prm.Jeux);
+            exclus = Liste(prm.Ignorer);
             var psi = new ProcessStartInfo(exe,
                 "--output_stdout --no_console_stats --v1_metrics --session_name MoniteurFPS --stop_existing_session --no_track_input --no_track_gpu --no_track_display --exclude dwm.exe")
             {
@@ -108,7 +199,7 @@ static class Fps
         if (pid == 0 || pid == monPid) return null;
         string nomProcessus;
         try { nomProcessus = Process.GetProcessById((int)pid).ProcessName; } catch { return null; }
-        if (ignores.Contains(nomProcessus)) return null;
+        if (!EstUnJeu(nomProcessus, CheminProcessus(pid))) return null;
         // nom du jeu : titre de la fenetre, sinon nom du programme
         var sb = new System.Text.StringBuilder(256);
         GetWindowText(fenetre, sb, sb.Capacity);

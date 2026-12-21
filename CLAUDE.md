@@ -17,7 +17,7 @@ Créée par Claude (Anthropic) avec Claude Code, à partir des idées de Ciwil25
 | `src/Moniteur.cs` | `Main` (instance unique, proposition PawnIO), chargement des DLL intégrées (`AssemblyResolve`), classe `Capteurs` (lecture LibreHardwareMonitor + compteurs Windows, RAM, mode `--demo`, mode `--test`) |
 | `src/Fenetre.cs` | Fenêtre et dessin : cartes CPU/GPU, gros chiffres, courbes 60 s, ligne du bas (RAM, jeu + FPS, heure avec chiffres qui défilent), alerte, icône de la zone de notification, anti-réduction |
 | `src/Fond.cs` | Les fonds d'écran (`Decor`) : palmiers, ville, jetee, voiture, route, neon, aucun — tous dessinés en code |
-| `src/Fps.cs` | FPS via `PresentMon.exe` (lancé en arrière-plan, attaché à un Job Windows) + nom du jeu au premier plan + liste des applis ignorées |
+| `src/Fps.cs` | FPS via `PresentMon.exe` (lancé en arrière-plan, attaché à un Job Windows) + nom du jeu au premier plan + reconnaissance des jeux (`EstUnJeu`) |
 | `src/Options.cs` | `Parametres` (`parametres.ini`), `Demarrage` (tâche planifiée), `PawnIO` (téléchargement à la demande), fenêtre `FenetreParametres` |
 | `src/admin.manifest` | Demande les droits administrateur (nécessaires aux capteurs) |
 | `build/dependances.ps1` | Télécharge LibreHardwareMonitorLib 0.9.6 et ses dépendances (nuget.org) dans `build/deps` |
@@ -52,6 +52,9 @@ Créée par Claude (Anthropic) avec Claude Code, à partir des idées de Ciwil25
   chemin Windows. Avec l'app de bureau Claude, ce qui est écrit dans `AppData` peut être virtualisé et invisible pour Windows :
   installer l'appli ailleurs (par ex. dans Documents).
 - La fenêtre se remet toute seule en place si un jeu plein écran la réduit (`Surveiller`, `WndProc`) : ne pas casser ce comportement.
+- **Jeu ou application** : le nombre d'images ne suffit pas (Bambu Studio, SOLIDWORKS… dessinent en continu). `EstUnJeu`
+  n'accepte que ce que Windows a reconnu (`HKCU\System\GameConfigStore`), les dossiers de jeux des boutiques, et les ajouts
+  manuels de `parametres.ini` (`jeux`, `ignorer`). Ne pas revenir à une simple liste d'applis à ignorer.
 - `PresentMon.exe` doit être à côté de `Moniteur.exe` ; sans lui, pas de FPS (le reste marche).
 
 ## Règles à garder
